@@ -97,6 +97,30 @@ Need help? Open an issue or reach out via discussions on GitHub.
 
 ---
 
+## Local Development Configuration
+
+The app uses Clerk identities to authenticate Convex requests. Enable the
+Convex integration in Clerk, then set the Clerk Frontend API URL on each Convex
+deployment:
+
+```bash
+npx convex env set CLERK_JWT_ISSUER_DOMAIN https://your-clerk-frontend-api
+```
+
+Set these additional variables in the Convex deployment before using payments:
+
+- `PAYPAL_CLIENT_ID`
+- `PAYPAL_CLIENT_SECRET`
+- `PAYPAL_API_BASE_URL` (`https://api-m.sandbox.paypal.com` for sandbox)
+- `PAYPAL_RETURN_URL` (the trusted absolute URL ending in `/verify-payment`)
+
+The Next.js app also needs `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and
+`NEXT_PUBLIC_CONVEX_URL` in its local environment. Never expose the PayPal
+client secret to the browser. After configuring the Convex environment, run
+`npx convex dev` to sync the auth configuration.
+
+Run the automated tests with `npm run test:once`.
+
 ## 📜 License
 
 This project is licensed under the MIT License.
