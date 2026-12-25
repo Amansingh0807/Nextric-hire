@@ -10,18 +10,21 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { MessageSquareTextIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
 
-const JobSidebarList = (props: { userId: string }) => {
+const JobSidebarList = () => {
   const pathname = usePathname();
-  const jobs = useQuery(api.job.getAllJobs, {
-    userId: props.userId,
-  });
+  const { isAuthenticated } = useConvexAuth();
+  const jobs = useQuery(
+    api.job.getAllJobs,
+    isAuthenticated ? {} : "skip"
+  );
 
+  if (!isAuthenticated) return null;
   if (jobs === undefined) {
     return (
       <div className="w-full flex flex-col gap-3 px-2">

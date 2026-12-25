@@ -9,7 +9,6 @@ const ChatLeftPanel = (props: { jobId: string }) => {
   const { user } = useUser();
   const { open, isMobile } = useSidebar();
 
-  const userId = user?.id || null;
   const userName = user?.firstName || null;
 
   return (
@@ -28,7 +27,6 @@ const ChatLeftPanel = (props: { jobId: string }) => {
         <ChatComponent
           {...{
             jobId,
-            userId,
             userName,
           }}
         />

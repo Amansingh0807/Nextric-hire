@@ -21,20 +21,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en">
-        <body
-          className={`bg-white ${onest.className}`}
-          suppressHydrationWarning
-        >
+    <html lang="en">
+      <body className={`bg-white ${onest.className}`} suppressHydrationWarning>
+        <ClerkProvider>
           <ConvexClientProvider>
             <Suspense fallback={<FallbackLoader />}>
               <NuqsAdapter>{children}</NuqsAdapter>
             </Suspense>
             <Toaster />
           </ConvexClientProvider>
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }

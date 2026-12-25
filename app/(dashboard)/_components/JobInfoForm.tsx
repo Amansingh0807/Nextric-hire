@@ -49,7 +49,6 @@ const JobInfoForm = () => {
     setIsSubmitting(true);
     try {
       const response = await createJob({
-        userId: user.id,
         jobDescription: jobDescription,
       });
       if (!response.data && response.requiresUpgrade) {

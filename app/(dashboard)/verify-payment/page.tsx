@@ -1,7 +1,6 @@
 "use client";
 import { api } from "@/convex/_generated/api";
-import { useUser } from "@clerk/nextjs";
-import { useAction } from "convex/react";
+import { useAction, useConvexAuth } from "convex/react";
 import { ConvexError } from "convex/values";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -9,9 +8,9 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const VerifyPayment = () => {
-  const { user } = useUser();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
+  const { isAuthenticated, isLoading } = useConvexAuth();
 
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     "loading"
@@ -20,28 +19,32 @@ const VerifyPayment = () => {
   const capturePaypalOrder = useAction(api.paymentAction.capturePayPalOrder);
 
   useEffect(() => {
-    if (token && user?.id) {
-      (async () => {
-        try {
-          const response = await capturePaypalOrder({
-            orderID: token,
-            userId: user.id,
-          });
-          console.log(response, "response");
-          setStatus("success");
-        } catch (error) {
-          console.log(error, "error");
-          setStatus("error");
-          const errorMsg =
-            error instanceof ConvexError
-              ? error.data
-              : "Failed to verify payment";
-
-          toast.error(errorMsg);
-        }
-      })();
+    if (!token) {
+      setStatus("error");
+      return;
     }
-  }, [token, user?.id, capturePaypalOrder]);
+    if (isLoading) return;
+    if (!isAuthenticated) {
+      setStatus("error");
+      toast.error("Sign in to verify this payment");
+      return;
+    }
+
+    (async () => {
+      try {
+        await capturePaypalOrder({ orderID: token });
+        setStatus("success");
+      } catch (error) {
+        setStatus("error");
+        const errorMsg =
+          error instanceof ConvexError
+            ? error.data
+            : "Failed to verify payment";
+
+        toast.error(errorMsg);
+      }
+    })();
+  }, [token, isAuthenticated, isLoading, capturePaypalOrder]);
 
   const { icon, title, description } = {
     loading: {

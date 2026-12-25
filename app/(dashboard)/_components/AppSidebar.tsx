@@ -17,20 +17,22 @@ import SignInPrompt from "./SignInPrompt";
 import SidebarFooterContent from "./SidebarFooterContent";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 
 const AppSidebar = () => {
   const { isSignedIn, user, isLoaded } = useUser();
   const { signOut } = useAuth();
+  const { isAuthenticated } = useConvexAuth();
   const { openModal } = useUpgradeModal();
   const userId = user?.id || null;
 
-  const apiLimits = useQuery(api.apiLimit.getUserCredits, {
-    userId: user?.id || "",
-  });
+  const apiLimits = useQuery(
+    api.apiLimit.getUserCredits,
+    isAuthenticated ? {} : "skip"
+  );
 
-  const loadingCredit = apiLimits === undefined;
+  const loadingCredit = isAuthenticated && apiLimits === undefined;
   const credits = apiLimits?.credits !== undefined ? apiLimits?.credits : 0;
 
   return (
@@ -83,7 +85,7 @@ const AppSidebar = () => {
           </SidebarGroup>
 
           {/* {Job List} */}
-          {userId && <JobSidebarList {...{ userId }} />}
+          {userId && <JobSidebarList />}
 
           {/* {Sign In Prompt} */}
           {!isSignedIn && isLoaded ? <SignInPrompt /> : null}
