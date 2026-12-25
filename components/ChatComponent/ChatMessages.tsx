@@ -5,6 +5,7 @@ import { Loader, MessageSquareTextIcon } from "lucide-react";
 import React, { useMemo } from "react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
 import useScrollToBottom from "@/hooks/use-scroll-bottom";
+import SafeHTML from "@/components/SafeHTML";
 
 interface PropType {
   userName: string | null;
@@ -83,10 +84,16 @@ const ChatMessages = (props: PropType) => {
                         "bg-gray-50 text-gray-900": !isUserMessage,
                       })}
                     >
-                      <div
-                        key={`${message._id}-${index}`}
-                        dangerouslySetInnerHTML={{ __html: message.text }}
-                      />
+                      {isUserMessage ? (
+                        <p
+                          key={`${message._id}-${index}`}
+                          className="whitespace-pre-wrap break-words"
+                        >
+                          {message.text}
+                        </p>
+                      ) : (
+                        <SafeHTML key={`${message._id}-${index}`} html={message.text} />
+                      )}
                     </div>
 
                     {isUserMessage && (

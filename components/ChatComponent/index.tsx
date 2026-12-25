@@ -1,22 +1,29 @@
 import React from "react";
 import ChatMessages from "./ChatMessages";
 import ChatInput from "./ChatInput";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 
 interface PropsType {
   jobId: string;
-  userId: string | null;
   userName: string | null;
 }
 const ChatComponent = (props: PropsType) => {
-  const { jobId, userId, userName } = props;
+  const { jobId, userName } = props;
+  const { isAuthenticated } = useConvexAuth();
 
   const data = useQuery(
     api.jobInsightConversation.getMessagesByJobId,
-    jobId ? { id: jobId } : "skip"
+    isAuthenticated && jobId
+      ? { jobId: jobId as Id<"jobs"> }
+      : "skip"
   );
-  console.log(data, jobId, "data");
+
+  if (!isAuthenticated) {
+    return <p className="p-5 text-center">Sign in to view this conversation</p>;
+  }
+
   return (
     <div
       className="relative h-full bg-white
@@ -30,8 +37,7 @@ const ChatComponent = (props: PropsType) => {
 
       <ChatInput
         jobId={jobId}
-        userId={userId}
-        isDisabled={data === undefined}
+        isDisabled={!isAuthenticated || data === undefined}
       />
     </div>
   );

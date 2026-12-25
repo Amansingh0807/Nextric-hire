@@ -9,13 +9,13 @@ import { api } from "@/convex/_generated/api";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
+import type { Id } from "@/convex/_generated/dataModel";
 
 interface PropType {
   jobId: string;
-  userId: string | null;
   isDisabled: boolean;
 }
-const ChatInput = ({ jobId, isDisabled, userId }: PropType) => {
+const ChatInput = ({ jobId, isDisabled }: PropType) => {
   const [input, setInput] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const { openModal } = useUpgradeModal();
@@ -31,24 +31,18 @@ const ChatInput = ({ jobId, isDisabled, userId }: PropType) => {
   };
 
   const handleSubmit = async (input: string) => {
-    if (!input.trim() || isDisabled || !userId) {
-      console.log("Submit blocked:", { inputEmpty: !input.trim(), isDisabled, noUserId: !userId });
+    if (!input.trim() || isDisabled) {
       return;
     }
-    
-    console.log("Submitting message:", { jobId, userId, message: input });
     setIsLoading(true);
     
     try {
-      const result = await sendMessage({
-        jobId,
-        userId,
+      await sendMessage({
+        jobId: jobId as Id<"jobs">,
         message: input,
       });
-      console.log("Message sent successfully:", result);
       setInput("");
     } catch (error) {
-      console.error("Error sending message:", error);
       const errorMessage =
         error instanceof ConvexError && error?.data?.message
           ? error?.data?.message
@@ -61,11 +55,8 @@ const ChatInput = ({ jobId, isDisabled, userId }: PropType) => {
         //Open Buy Credit dialog
         openModal();
       } else {
-        // Show the actual error message for debugging
-        console.error("Full error object:", error);
-        toast.error(`Debug: ${JSON.stringify(error)}`);
+        toast.error(errorMessage);
       }
-      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

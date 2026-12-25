@@ -18,8 +18,6 @@ import { api } from "@/convex/_generated/api";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 
-const NEXT_PUBLIC_REDIRECT_URL = process.env.NEXT_PUBLIC_REDIRECT_URL!;
-
 const UpgradeModal = () => {
   const { user } = useUser();
   const { isOpen, closeModal } = useUpgradeModal();
@@ -39,10 +37,7 @@ const UpgradeModal = () => {
     setIsLoading(true);
     try {
       const payPalUrl = await createPayPalOrder({
-        amount: totalPrice,
-        userId: user.id,
         credits: selectedCredits,
-        redirectUrl: NEXT_PUBLIC_REDIRECT_URL,
       });
       window.location.href = payPalUrl;
     } catch (error) {
