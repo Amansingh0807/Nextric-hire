@@ -3,8 +3,12 @@ import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { processAndCleanJobDescription } from "@/lib/job-process";
 import { genAI } from "@/lib/gemini-ai";
-import { api } from "./_generated/api";
-import { JobInsightStatus, JobStatus, Role } from "@/lib/constants";
+import { internal } from "./_generated/api";
+import {
+  JobInsightStatus,
+  JobStatus,
+  Role,
+} from "@/lib/constants";
 import { getJobTitleDescPrompt } from "@/lib/prompt";
 
 export const processJobWithAI = internalAction({
@@ -14,48 +18,56 @@ export const processJobWithAI = internalAction({
     jobDescription: v.string(),
   },
   handler: async (ctx, args) => {
-    const processedDesc = await processAndCleanJobDescription(
-      args.jobDescription
-    );
-
-    let title = "Untitled";
-    let htmlDescription = "";
     try {
+      const processedDesc = await processAndCleanJobDescription(
+        args.jobDescription
+      );
       const prompt = getJobTitleDescPrompt(processedDesc);
-
       const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-
       const result = await model.generateContent({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
       });
-
-      const text = await result.response.text(); // ✅ correctly get text output
-
-      if (text) {
-        const parsedResponse = JSON.parse(text);
-        title = parsedResponse.title;
-        htmlDescription = parsedResponse.htmlDescription;
+      const text = await result.response.text();
+      const parsedResponse: unknown = JSON.parse(text);
+      if (
+        typeof parsedResponse !== "object" ||
+        parsedResponse === null ||
+        Array.isArray(parsedResponse) ||
+        !("title" in parsedResponse) ||
+        !("htmlDescription" in parsedResponse) ||
+        typeof parsedResponse.title !== "string" ||
+        typeof parsedResponse.htmlDescription !== "string"
+      ) {
+        throw new Error("AI returned an invalid job summary");
       }
+
+      await ctx.runMutation(internal.job.updateJob, {
+        jobId: args.jobId,
+        jobTitle: parsedResponse.title,
+        processedDescription: processedDesc,
+        htmlFormatDescription: parsedResponse.htmlDescription,
+        status: JobStatus.READY,
+      });
+
+      await ctx.scheduler.runAfter(
+        0,
+        internal.jobInsightConversation.create,
+        {
+          userId: args.userId,
+          jobId: args.jobId,
+          text: welcomeMessage(parsedResponse.title),
+          role: Role.AI,
+          status: JobInsightStatus.COMPLETED,
+        }
+      );
     } catch (error) {
-      console.log("AI processing failed", error);
+      await ctx.runMutation(internal.job.updateJob, {
+        jobId: args.jobId,
+        status: JobStatus.FAILED,
+      });
+      console.error("AI job processing failed");
+      throw error;
     }
-
-    await ctx.runMutation(api.job.updateJob, {
-      jobId: args.jobId,
-      jobTitle: title,
-      processedDescription: processedDesc,
-      htmlFormatDescription: htmlDescription,
-      status: JobStatus.READY,
-    });
-
-    // Send welcome message
-    await ctx.scheduler.runAfter(0, api.jobInsightConversation.create, {
-      userId: args.userId,
-      jobId: args.jobId,
-      text: welcomeMessage(title),
-      role: Role.AI,
-      status: JobInsightStatus.COMPLETED,
-    });
   },
 });
 
