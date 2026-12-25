@@ -1,36 +1,27 @@
-import { CREDIT_COST, FREE_TIER_CREDITS } from "@/lib/api-limits";
-import { mutation, query } from "./_generated/server";
+import { CREDIT_COST } from "@/lib/api-limits";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { JobStatus } from "@/lib/constants";
-import { api, internal } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
+import { requireUserId } from "./lib/auth";
+import { deductCredits } from "./lib/credits";
 
 export const createJob = mutation({
   args: {
-    userId: v.string(),
     jobDescription: v.string(),
   },
   handler: async (ctx, args) => {
-    let apiLimits = await ctx.db
-      .query("apiLimits")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .unique();
-
-    if (!apiLimits) {
-      const newLimitsId = await ctx.db.insert("apiLimits", {
-        userId: args.userId,
-        credits: FREE_TIER_CREDITS,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      });
-      apiLimits = await ctx.db.get(newLimitsId);
+    const userId = await requireUserId(ctx);
+    if (!args.jobDescription.trim() || args.jobDescription.length > 10_000) {
+      throw new ConvexError("Job description must be between 1 and 10,000 characters");
     }
 
-    if (!apiLimits) {
-      throw new ConvexError("Failed to initialize your account");
-    }
-
-    if (apiLimits.credits < CREDIT_COST.JOB_CREATION) {
+    const deduction = await deductCredits(
+      ctx,
+      userId,
+      CREDIT_COST.JOB_CREATION
+    );
+    if (!deduction.success) {
       return {
         data: null,
         message: "You have run out of credits. Buy more to continue.",
@@ -39,7 +30,7 @@ export const createJob = mutation({
     }
 
     const jobId = await ctx.db.insert("jobs", {
-      userId: args.userId,
+      userId,
       jobTitle: "Untitled",
       originalDescription: args.jobDescription,
       processedDescription: "",
@@ -49,16 +40,9 @@ export const createJob = mutation({
       updatedAt: Date.now(),
     });
 
-    // Deduct credit after successful job creation
-    await ctx.runMutation(api.apiLimit.deductCredit, {
-      userId: args.userId,
-      credit: CREDIT_COST.JOB_CREATION,
-    });
-
-    // AI processing
     await ctx.scheduler.runAfter(0, internal.action.processJobWithAI, {
       jobId: jobId,
-      userId: args.userId,
+      userId,
       jobDescription: args.jobDescription,
     });
 
@@ -66,7 +50,7 @@ export const createJob = mutation({
   },
 });
 
-export const updateJob = mutation({
+export const updateJob = internalMutation({
   args: {
     jobId: v.id("jobs"),
     jobTitle: v.optional(v.string()),
@@ -90,27 +74,23 @@ export const updateJob = mutation({
 });
 
 export const getAllJobs = query({
-  args: {
-    userId: v.string(),
-  },
-  handler: async (ctx, args) => {
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUserId(ctx);
     return await ctx.db
       .query("jobs")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
+      .withIndex("by_user", (q) => q.eq("userId", userId))
       .collect();
   },
 });
 
 export const getJob = query({
   args: {
-    jobId: v.string(),
+    jobId: v.id("jobs"),
   },
   handler: async (ctx, args) => {
-    try {
-      const jobId = args.jobId as Id<"jobs">;
-      return await ctx.db.get(jobId);
-    } catch (error) {
-      return null;
-    }
+    const userId = await requireUserId(ctx);
+    const job = await ctx.db.get(args.jobId);
+    return job?.userId === userId ? job : null;
   },
 });

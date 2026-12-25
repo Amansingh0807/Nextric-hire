@@ -3,8 +3,8 @@ import { RecursiveCharacterTextSplitter } from "langchain/text_splitter";
 export const cleanJobDescription = (rawText: string): string => {
   return rawText
     .replace(/<[^>]*>/g, " ") //Remove Html tags
-    .replace(/\s+/g, " ") // collapse whitespaces
     .replace(/[^\w\s.,;:!?\-/]/g, "") //remove special chars
+    .replace(/\s+/g, " ") // collapse whitespaces
     .trim()
     .substring(0, 10000); //limit to 10k
 };

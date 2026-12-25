@@ -10,3 +10,16 @@ export const PRICE_PER_CREDIT = 0.01;
 export const CREDIT_DEFAULT_VALUE = 100;
 export const CREDIT_MIN_LIMIT = 10;
 export const CREDIT_MAX_LIMIT = 300;
+
+export function calculateCreditPurchaseAmount(credits: number): number {
+  if (
+    !Number.isInteger(credits) ||
+    credits < CREDIT_MIN_LIMIT ||
+    credits > CREDIT_MAX_LIMIT ||
+    credits % CREDIT_MIN_LIMIT !== 0
+  ) {
+    throw new RangeError("Credit quantity is not available for purchase");
+  }
+
+  return Number((credits * PRICE_PER_CREDIT).toFixed(2));
+}
